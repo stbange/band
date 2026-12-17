@@ -91,7 +91,7 @@ static void test_local_curl_loopback(band_http_client_t *cli) {
     struct sockaddr_in addr;
     memset(&addr, 0, sizeof(addr));
     addr.sin_family = AF_INET;
-    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    addr.sin_addr.s_addr = htonl(0x7f000001u);
     addr.sin_port = 0;
     assert(bind(srv, (struct sockaddr *)&addr, sizeof(addr)) == 0);
     socklen_t alen = sizeof(addr);
