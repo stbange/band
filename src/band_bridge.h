@@ -10,6 +10,25 @@ extern "C" {
 #endif
 
 #define BAND_LOG_MAX 32
+#define BAND_SFX_QUEUE_MAX 8
+
+typedef enum {
+    BAND_SFX_STEP = 0,
+    BAND_SFX_TURN,
+    BAND_SFX_BUMP,
+    BAND_SFX_SWORD,
+    BAND_SFX_BOW,
+    BAND_SFX_SPELL,
+    BAND_SFX_POTION,
+    BAND_SFX_GUARD,
+    BAND_SFX_ENEMY_HIT,
+    BAND_SFX_PORTAL,
+    BAND_SFX_CAMP,
+    BAND_SFX_GOLD,
+    BAND_SFX_VICTORY,
+    BAND_SFX_DEFEAT,
+    BAND_SFX_COUNT
+} band_sfx_id_t;
 
 typedef struct {
     char speaker[48];
@@ -49,6 +68,10 @@ typedef struct {
     int quest_act;
     char pending_sim_fx[24];
 
+    uint32_t sfx_clips[BAND_SFX_COUNT];
+    band_sfx_id_t sfx_queue[BAND_SFX_QUEUE_MAX];
+    int sfx_queue_count;
+
     band_log_entry_t logs[BAND_LOG_MAX];
     int log_count;
 } band_bridge_t;
@@ -57,6 +80,8 @@ band_bridge_t *band_bridge_create(const char *providers_path);
 void band_bridge_destroy(band_bridge_t *b);
 void band_bridge_init_default_party(band_bridge_t *b);
 
+int band_bridge_preload_audio(band_bridge_t *b, eng_runtime_t *rt);
+void band_bridge_queue_sfx(band_bridge_t *b, band_sfx_id_t sfx);
 bool band_bridge_preload_scripts(band_bridge_t *b, eng_runtime_t *rt, char *err, size_t cap);
 void band_bridge_push_log(band_bridge_t *b, const char *speaker, band_emotion_t emo,
                           const char *thought, const char *speech, bool is_system);

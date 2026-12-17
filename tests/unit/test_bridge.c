@@ -69,7 +69,11 @@ int main(void) {
     rcfg.headless = true;
     eng_runtime_t *rt = eng_runtime_create(&rcfg);
     assert(rt != NULL);
+    assert(band_bridge_preload_audio(NULL, NULL) == 0);
     assert(band_bridge_preload_scripts(b, rt, reply, sizeof(reply)));
+    for (int i = 0; i < BAND_SFX_COUNT; i++) {
+        assert(b->sfx_clips[i] > 0u);
+    }
     assert(eng_runtime_boot_game(rt, reply, sizeof(reply)));
 
     /* Party creation & infinite roster (>6) */
@@ -216,6 +220,23 @@ int main(void) {
         "game.state._band_outbox = {'{\"cmd\":\"buy_rations\",\"qty\":10}','{\"cmd\":\"camp_rest\"}'}",
         NULL, 0));
     band_bridge_step(b, rt, 0.02f);
+
+    /* Audio queue bounds & defeat SFX outcome branch */
+    band_bridge_queue_sfx(b, BAND_SFX_COUNT);
+    for (int i = 0; i < BAND_ACTIVE_SLOTS; i++) {
+        band_char_t *ac = band_roster_active_char(&b->roster, i);
+        if (ac) ac->hp = 1;
+    }
+    assert(band_bridge_process_cmd_json(b,
+        "{\"cmd\":\"start_combat\",\"seed\":7,\"enemies\":[{\"name\":\"Wyrm\",\"hp\":500,\"attack\":250,\"ac\":10,\"speed\":99}]}",
+        reply, sizeof(reply)));
+    for (int k = 0; k < 24 && b->in_combat; k++) {
+        if (band_combat_current_actor(&b->combat) == 0) {
+            band_bridge_process_cmd_json(b, "{\"cmd\":\"player_action\",\"action\":\"guard\"}", reply, sizeof(reply));
+        }
+        band_bridge_step(b, rt, 0.05f);
+    }
+    band_bridge_step(b, rt, 0.05f);
 
     char *st = band_bridge_build_state_json(b);
     assert(st && strstr(st, "\"gold\":") != NULL);

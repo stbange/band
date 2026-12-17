@@ -1,0 +1,146 @@
+{
+  "license": "CC BY 4.0",
+  "generator": "ElevenLabs Sound Generation API",
+  "clips": [
+    {
+      "key": "step",
+      "file": "game/assets/audio/step.ogg",
+      "duration_sec": 0.42,
+      "sample_rate": 48000,
+      "channels": 1,
+      "bytes": 7228,
+      "model": "eleven_text_to_sound_v3",
+      "prompt": "Single crisp heavy leather boot footstep on medieval cobblestone dungeon floor, close realistic foley, dry"
+    },
+    {
+      "key": "turn",
+      "file": "game/assets/audio/turn.ogg",
+      "duration_sec": 0.38,
+      "sample_rate": 48000,
+      "channels": 1,
+      "bytes": 7173,
+      "model": "eleven_text_to_sound_v3",
+      "prompt": "Quick subtle leather armor and cloak pivot rustle, quiet medieval adventurer turning in place, dry foley"
+    },
+    {
+      "key": "bump",
+      "file": "game/assets/audio/bump.ogg",
+      "duration_sec": 0.55,
+      "sample_rate": 48000,
+      "channels": 1,
+      "bytes": 7733,
+      "model": "eleven_text_to_sound_v3",
+      "prompt": "Dull solid thud of armored shoulder bumping into a heavy stone dungeon wall, short medieval foley"
+    },
+    {
+      "key": "sword",
+      "file": "game/assets/audio/sword.ogg",
+      "duration_sec": 0.75,
+      "sample_rate": 48000,
+      "channels": 1,
+      "bytes": 9694,
+      "model": "eleven_text_to_sound_v3",
+      "prompt": "Sharp medieval steel broadsword slash through air followed by crisp metallic clash impact, RPG combat"
+    },
+    {
+      "key": "bow",
+      "file": "game/assets/audio/bow.ogg",
+      "duration_sec": 0.724,
+      "sample_rate": 48000,
+      "channels": 1,
+      "bytes": 9329,
+      "model": "eleven_text_to_sound_v3",
+      "prompt": "Tense wooden longbow string release twang and swift feathered arrow whoosh, realistic medieval combat"
+    },
+    {
+      "key": "spell",
+      "file": "game/assets/audio/spell.ogg",
+      "duration_sec": 1.15,
+      "sample_rate": 48000,
+      "channels": 1,
+      "bytes": 12790,
+      "model": "eleven_text_to_sound_v3",
+      "prompt": "Mystical arcane elemental spell cast with crystalline shimmer and crackling flame energy burst, fantasy RPG"
+    },
+    {
+      "key": "potion",
+      "file": "game/assets/audio/potion.ogg",
+      "duration_sec": 0.95,
+      "sample_rate": 48000,
+      "channels": 1,
+      "bytes": 11234,
+      "model": "eleven_text_to_sound_v3",
+      "prompt": "Glass potion bottle uncork pop followed by refreshing liquid gulp and faint magical healing chime"
+    },
+    {
+      "key": "guard",
+      "file": "game/assets/audio/guard.ogg",
+      "duration_sec": 0.65,
+      "sample_rate": 48000,
+      "channels": 1,
+      "bytes": 8777,
+      "model": "eleven_text_to_sound_v3",
+      "prompt": "Sturdy steel heater shield raised into defensive brace with crisp metallic ring and leather strap snap"
+    },
+    {
+      "key": "enemy_hit",
+      "file": "game/assets/audio/enemy_hit.ogg",
+      "duration_sec": 0.75,
+      "sample_rate": 48000,
+      "channels": 1,
+      "bytes": 10478,
+      "model": "eleven_text_to_sound_v3",
+      "prompt": "Heavy fierce monster claw swipe and armored impact thud, visceral medieval fantasy RPG hit"
+    },
+    {
+      "key": "portal",
+      "file": "game/assets/audio/portal.ogg",
+      "duration_sec": 1.309,
+      "sample_rate": 48000,
+      "channels": 1,
+      "bytes": 14664,
+      "model": "eleven_text_to_sound_v3",
+      "prompt": "Ethereal stone archway magical portal transition with shimmering harmonic chime and swirling air whoosh"
+    },
+    {
+      "key": "camp",
+      "file": "game/assets/audio/camp.ogg",
+      "duration_sec": 1.35,
+      "sample_rate": 48000,
+      "channels": 1,
+      "bytes": 16121,
+      "model": "eleven_text_to_sound_v3",
+      "prompt": "Warm crackling medieval tavern hearth fire with a gentle resonant acoustic lute chord, cozy camp rest"
+    },
+    {
+      "key": "gold",
+      "file": "game/assets/audio/gold.ogg",
+      "duration_sec": 0.85,
+      "sample_rate": 48000,
+      "channels": 1,
+      "bytes": 12151,
+      "model": "eleven_text_to_sound_v3",
+      "prompt": "Handful of heavy medieval gold coins clinking and pouring into a leather pouch, realistic foley"
+    },
+    {
+      "key": "victory",
+      "file": "game/assets/audio/victory.ogg",
+      "duration_sec": 1.75,
+      "sample_rate": 48000,
+      "channels": 1,
+      "bytes": 16745,
+      "model": "eleven_text_to_sound_v3",
+      "prompt": "Short triumphant medieval fantasy RPG victory fanfare sting with warm brass horn and bright harp chord"
+    },
+    {
+      "key": "defeat",
+      "file": "game/assets/audio/defeat.ogg",
+      "duration_sec": 1.75,
+      "sample_rate": 48000,
+      "channels": 1,
+      "bytes": 15257,
+      "model": "eleven_text_to_sound_v3",
+      "prompt": "Somber low medieval war horn and deep muffled stone bell toll signaling party defeat, dark fantasy"
+    }
+  ]
+}

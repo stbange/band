@@ -131,9 +131,55 @@ void band_bridge_init_default_party(band_bridge_t *b) {
     band_bridge_push_log(b, "Band", BAND_EMO_INTEREST, "", "The Band assembles under your banner.", true);
 }
 
+static const char *const K_SFX_NAMES[BAND_SFX_COUNT] = {
+    "step", "turn", "bump", "sword", "bow", "spell", "potion",
+    "guard", "enemy_hit", "portal", "camp", "gold", "victory", "defeat"
+};
+
+int band_bridge_preload_audio(band_bridge_t *b, eng_runtime_t *rt) {
+    if (!b || !rt) return 0;
+    eng_audio_t *aud = eng_runtime_audio(rt);
+    eng_vfs_t *vfs = eng_runtime_vfs(rt);
+    if (!aud || !vfs) return 0;
+
+    int loaded = 0;
+    char lua_buf[512] = "band_sfx_clips = {";
+    size_t pos = strlen(lua_buf);
+
+    for (int i = 0; i < BAND_SFX_COUNT; i++) {
+        char vp[96];
+        snprintf(vp, sizeof(vp), "assets/audio/%s.ogg", K_SFX_NAMES[i]);
+        uint32_t id = eng_audio_load_vfs(aud, vfs, vp);
+        if (id == 0u) {
+            snprintf(vp, sizeof(vp), "assets/audio/%s.wav", K_SFX_NAMES[i]);
+            id = eng_audio_load_vfs(aud, vfs, vp);
+        }
+        b->sfx_clips[i] = id;
+        if (id > 0u) {
+            if (pos + 32 < sizeof(lua_buf)) {
+                pos += (size_t)snprintf(lua_buf + pos, sizeof(lua_buf) - pos,
+                                        "%s%s=%u", loaded > 0 ? "," : "", K_SFX_NAMES[i], (unsigned)id);
+            }
+            loaded++;
+        }
+    }
+    if (pos + 2 <= sizeof(lua_buf)) {
+        lua_buf[pos++] = '}';
+        lua_buf[pos] = '\0';
+        eng_runtime_exec_lua(rt, "band_sfx_clips", lua_buf, NULL, 0);
+    }
+    return loaded;
+}
+
+void band_bridge_queue_sfx(band_bridge_t *b, band_sfx_id_t sfx) {
+    if (b && (int)sfx >= 0 && (int)sfx < BAND_SFX_COUNT && b->sfx_queue_count < BAND_SFX_QUEUE_MAX) {
+        b->sfx_queue[b->sfx_queue_count++] = sfx;
+    }
+}
+
 bool band_bridge_preload_scripts(band_bridge_t *b, eng_runtime_t *rt, char *err, size_t cap) {
-    (void)b;
     if (!rt) return false;
+    if (b) band_bridge_preload_audio(b, rt);
     eng_vfs_t *vfs = eng_runtime_vfs(rt);
     static const char *K_MODS[] = {
         "scripts/audio.lua",
@@ -224,9 +270,24 @@ static void record_action_fx_and_log(band_bridge_t *b, const band_action_t *act,
             snprintf(b->pending_sim_fx, sizeof(b->pending_sim_fx), "%s", sp->sim_effect);
         }
     }
+    if (!act) {
+        band_bridge_queue_sfx(b, BAND_SFX_ENEMY_HIT);
+    } else {
+        switch (act->kind) {
+            case BAND_ACT_ATTACK_MELEE:  band_bridge_queue_sfx(b, BAND_SFX_SWORD);  break;
+            case BAND_ACT_ATTACK_RANGED: band_bridge_queue_sfx(b, BAND_SFX_BOW);    break;
+            case BAND_ACT_CAST_SPELL:    band_bridge_queue_sfx(b, BAND_SFX_SPELL);  break;
+            case BAND_ACT_USE_POTION:    band_bridge_queue_sfx(b, BAND_SFX_POTION); break;
+            case BAND_ACT_FLEE:          band_bridge_queue_sfx(b, BAND_SFX_STEP);   break;
+            default:                     band_bridge_queue_sfx(b, BAND_SFX_GUARD);  break;
+        }
+    }
     band_bridge_push_log(b, "Combat", BAND_EMO_EXCITEMENT, "", res->summary, true);
     if (b->combat.phase != BAND_COMBAT_ACTIVE) {
         b->in_combat = false;
+        band_bridge_queue_sfx(b, b->combat.phase == BAND_COMBAT_VICTORY
+                                     ? BAND_SFX_VICTORY
+                                     : (b->combat.phase == BAND_COMBAT_DEFEAT ? BAND_SFX_DEFEAT : BAND_SFX_PORTAL));
         const char *end_msg = (b->combat.phase == BAND_COMBAT_VICTORY)
                                   ? "Victory! The Band collects the spoils."
                                   : ((b->combat.phase == BAND_COMBAT_FLED) ? "The Band breaks away cleanly." : "The Band has fallen.");
@@ -366,6 +427,7 @@ bool band_bridge_process_cmd_json(band_bridge_t *b, const char *cmd_json, char *
                 ok = true;
                 snprintf(msg, sizeof(msg), "Recruited %s (#%d)", nc.name, idx);
                 band_bridge_push_log(b, nc.name, BAND_EMO_INTEREST, "", "Joined the Band.", false);
+                band_bridge_queue_sfx(b, BAND_SFX_GOLD);
             }
         }
     } else if (strcmp(cmd, "dismiss") == 0) {
@@ -402,6 +464,7 @@ bool band_bridge_process_cmd_json(band_bridge_t *b, const char *cmd_json, char *
                                           : (rep.unpaid_members > 0 ? BAND_EMO_EVT_UNPAID : BAND_EMO_EVT_CAMP_REST);
                 band_bridge_trigger_companion_speech(b, 1, ev, BAND_COMPLY_HEED, "");
             }
+            band_bridge_queue_sfx(b, BAND_SFX_CAMP);
             ok = true;
         }
     } else if (strcmp(cmd, "buy_rations") == 0) {
@@ -412,6 +475,7 @@ bool band_bridge_process_cmd_json(band_bridge_t *b, const char *cmd_json, char *
             b->roster.rations += qty;
             ok = true;
             snprintf(msg, sizeof(msg), "Bought %d rations for %d gold", qty, cost);
+            band_bridge_queue_sfx(b, BAND_SFX_GOLD);
         } else {
             snprintf(msg, sizeof(msg), "Insufficient gold");
         }
@@ -619,6 +683,15 @@ void band_bridge_step(band_bridge_t *b, eng_runtime_t *rt, float dt) {
             }
         }
         push_lua_state_mirror(b, rt);
+        eng_audio_t *aud = eng_runtime_audio(rt);
+        for (int i = 0; i < b->sfx_queue_count; i++) {
+            uint32_t cid = b->sfx_clips[b->sfx_queue[i]];
+            if (aud && cid > 0u) {
+                eng_voice_desc_t vd = eng_voice_default_desc(cid);
+                eng_audio_play(aud, &vd);
+            }
+        }
+        b->sfx_queue_count = 0;
     }
 }
 

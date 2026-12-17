@@ -102,6 +102,10 @@ local sfx = band_mod.audio.init(eng)
 assert(band_mod.audio.play(eng, sfx, "step", 1, 2, 3, 0))
 assert(not band_mod.audio.play(eng, nil, "step"))
 assert(not band_mod.audio.play(eng, sfx, "missing"))
+band_sfx_clips = { step = 777, sword = 778 }
+local pre_sfx = band_mod.audio.init(eng)
+assert(pre_sfx.step == 777 and pre_sfx.sword == 778)
+band_sfx_clips = nil
 
 -- 2. movement.lua
 local mv = band_mod.movement.create(6, 5, 0)
@@ -211,6 +215,11 @@ game.state._band_state.in_combat = false
 tap("fire")
 tap("jump")
 tap("switch_crew")
+game.state._band_native_ui = true
+game.state._band_state.in_combat = true
+tap("fire")
+tap("jump")
+game.state._band_native_ui = false
 draw()
 
 -- Also test invalid zone & standalone fallback (band_mod == nil)

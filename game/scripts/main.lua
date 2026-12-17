@@ -189,7 +189,7 @@ function update(dt)
             elseif eng.input.pressed("fire") then
                 if S._band_state and S._band_state.in_combat and S._band_state.current_actor == 0 then
                     push_cmd("player_action", { action = "attack_melee", target_idx = 0 })
-                    M.audio.play(eng, S.sfx, "sword", S.px, S.py, S.pz, S.pocket)
+                    if not S._band_native_ui then M.audio.play(eng, S.sfx, "sword", S.px, S.py, S.pz, S.pocket) end
                 else
                     M.render_world.trigger_sim_fx(eng, S.gfx, "fire", S.pocket)
                     M.audio.play(eng, S.sfx, "spell", S.px, S.py, S.pz, S.pocket)
@@ -197,7 +197,7 @@ function update(dt)
                 S.mover.cooldown = 0.06
             elseif eng.input.pressed("jump") then
                 push_cmd("camp_rest", {})
-                M.audio.play(eng, S.sfx, "camp", S.px, S.py, S.pz, S.pocket)
+                if not S._band_native_ui then M.audio.play(eng, S.sfx, "camp", S.px, S.py, S.pz, S.pocket) end
                 S.mover.cooldown = 0.06
             elseif eng.input.pressed("switch_crew") then
                 S.tactic_idx = (S.tactic_idx % #TACTICS) + 1

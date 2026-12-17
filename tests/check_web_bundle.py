@@ -42,6 +42,9 @@ REQUIRED_MANIFEST_FILES = (
     "game/game.json",
     "game/scripts/main.lua",
     "game/data/providers.json",
+    "game/assets/audio/step.ogg",
+    "game/assets/audio/sword.ogg",
+    "game/assets/audio/manifest.json",
     "game/assets/portraits/presets/brawler/emotions_atlas.png",
     "engine/lua/eng/init.lua",
 )
