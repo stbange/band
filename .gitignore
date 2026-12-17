@@ -1,0 +1,12 @@
+engine/build/
+build/
+build-cov/
+build-web/
+dist/
+saves/
+captures/
+*.engsave
+*.tmp.png
+__pycache__/
+*.pyc
+.DS_Store

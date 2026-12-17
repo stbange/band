@@ -1,0 +1,8 @@
+schema: spec-driven
+
+context: |
+  Band (stbange/band) is a Might & Magic IV/V inspired retro-3D turn-based RPG built as a pure C11 host linking unmodified stbange/engine (engine::core) with external unbaked Lua 5.1 scripts, JSON data, and assets beside the binary.
+  Code is licensed under MIT (LICENSE); original art, portraits, and audio under game/assets/ are licensed under CC BY 4.0 (ASSETS_LICENSE.md).
+  Core design: infinite Band roster with up to 6 active fighters in combat (1 player + up to 5 AI), full out-of-combat interaction with the whole roster, natural ration/wage/loot/morale limits, hard unmanipulable C11 RPG rules, switchable Decision LLM / local C tactical model, separate Language LLM for thoughts/speech/memories, 27 Cowen & Keltner (UC Berkeley 2017) portrait emotions + 3-tier custom portrait upload, portable *.band.png character cards, and multi-provider AI (Claude, OpenAI, Gemini, OpenRouter, Venice, OpenUncensored, plus extensible OpenAI-compatible providers).
+  Target platforms: Windows, Linux, macOS, Emscripten Web (with automatic mobile touch controls & BYOK localStorage/optional proxy), and Stereo WebXR.
+  Discipline: Ponytail minimalism, OpenSpec strict specs, >= 95.0% line coverage on first-party C (src/*.c) and Lua (game/scripts/*.lua), deterministic headless playtests, main branch only, deployed to GitHub Pages.
