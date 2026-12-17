@@ -14,10 +14,46 @@ set(ENG_ENABLE_COVERAGE OFF CACHE BOOL "" FORCE)
 
 add_subdirectory(engine)
 
+set(BAND_CORE_SOURCES
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/band_emotions.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/band_rules.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/band_decision.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/band_http.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/band_ai.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/band_char_io.c"
+)
+
+add_library(band_core STATIC ${BAND_CORE_SOURCES})
+target_include_directories(band_core
+    PUBLIC
+        "${CMAKE_CURRENT_SOURCE_DIR}/src"
+    PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/engine/third_party/stb"
+)
+target_link_libraries(band_core PUBLIC engine::core)
+
+if(NOT EMSCRIPTEN)
+    if(WIN32)
+        target_link_libraries(band_core PUBLIC winhttp)
+    else()
+        find_package(CURL REQUIRED)
+        target_link_libraries(band_core PUBLIC CURL::libcurl)
+    endif()
+endif()
+
+if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(band_core PRIVATE -Wall -Wextra -Wpedantic -Werror=implicit-function-declaration)
+endif()
+
+if(BAND_ENABLE_COVERAGE AND NOT EMSCRIPTEN)
+    target_compile_options(band_core PRIVATE --coverage -O0 -g)
+    target_link_options(band_core PUBLIC --coverage)
+endif()
+
 add_executable(band
     "${CMAKE_CURRENT_SOURCE_DIR}/src/main.c"
 )
-target_link_libraries(band PRIVATE engine::core)
+target_link_libraries(band PRIVATE band_core engine::core)
 
 if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(band PRIVATE -Wall -Wextra -Wpedantic -Werror=implicit-function-declaration)
@@ -42,4 +78,20 @@ endif()
 
 if(BAND_BUILD_TESTS AND NOT EMSCRIPTEN)
     enable_testing()
+    foreach(tname test_emotions test_rules test_decision test_http_ai test_char_io)
+        add_executable(${tname} "${CMAKE_CURRENT_SOURCE_DIR}/tests/unit/${tname}.c")
+        target_compile_definitions(${tname} PRIVATE
+            BAND_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
+            BAND_BINARY_DIR="${CMAKE_CURRENT_BINARY_DIR}"
+        )
+        target_include_directories(${tname} PRIVATE
+            "${CMAKE_CURRENT_SOURCE_DIR}/engine/third_party/stb"
+        )
+        target_link_libraries(${tname} PRIVATE band_core)
+        if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+            target_compile_options(${tname} PRIVATE -Wall -Wextra -Wpedantic -Werror=implicit-function-declaration)
+        endif()
+        add_test(NAME ${tname} COMMAND ${tname})
+    endforeach()
+    add_test(NAME band_cli_smoke COMMAND $<TARGET_FILE:band> --version)
 endif()
