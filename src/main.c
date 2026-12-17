@@ -57,7 +57,8 @@ static bool band_step_frame(band_app_t *app) {
     if (kw && !SDL_TextInputActive(kw)) SDL_StartTextInput(kw);
 
     eng_xr_t *xr = eng_runtime_xr(app->rt);
-    if (xr && eng_xr_is_active(xr)) {
+    bool xr_active = (xr && eng_xr_is_active(xr));
+    if (xr_active) {
         eng_camera_t *cam = eng_runtime_camera(app->rt);
         eng_xr_sync_frame(xr, cam->pos, cam->rot, inp);
     }
@@ -69,28 +70,30 @@ static bool band_step_frame(band_app_t *app) {
     }
     band_bridge_step(app->bridge, app->rt, dt);
 
-    int ww = 1280, wh = 720, pw = 1280, ph = 720;
-    eng_platform_get_size(plat, &ww, &wh);
-    eng_platform_get_pixel_size(plat, &pw, &ph);
-    eng_renderer_resize(rend, pw, ph);
+    if (!xr_active) {
+        int ww = 1280, wh = 720, pw = 1280, ph = 720;
+        eng_platform_get_size(plat, &ww, &wh);
+        eng_platform_get_pixel_size(plat, &pw, &ph);
+        eng_renderer_resize(rend, pw, ph);
 
-    if (!eng_runtime_render(app->rt, err, sizeof(err))) {
-        fprintf(stderr, "Render error: %s\n", err);
-        return false;
+        if (!eng_runtime_render(app->rt, err, sizeof(err))) {
+            fprintf(stderr, "Render error: %s\n", err);
+            return false;
+        }
+
+        eng_vec2_t mp = eng_input_mouse_pos(inp);
+        eng_ui_begin_frame(app->eui, ww, wh, mp.x, mp.y, eng_input_down(inp, "fire"), eng_input_mouse_wheel(inp));
+        eng_ui_set_fb_size(app->eui, pw, ph);
+        band_ui_draw(app->bui, app->eui, app->bridge, inp, dt);
+        if (eng_ui_is_help_open(app->eui)) eng_ui_draw_help(app->eui, app->rt);
+        eng_ui_render(app->eui);
+
+        app->frame++;
+        if (app->screenshot_path && (app->max_frames <= 0 || app->frame == app->max_frames)) {
+            eng_capture_screenshot(rend, app->screenshot_path);
+        }
+        eng_platform_swap(plat);
     }
-
-    eng_vec2_t mp = eng_input_mouse_pos(inp);
-    eng_ui_begin_frame(app->eui, ww, wh, mp.x, mp.y, eng_input_down(inp, "fire"), eng_input_mouse_wheel(inp));
-    eng_ui_set_fb_size(app->eui, pw, ph);
-    band_ui_draw(app->bui, app->eui, app->bridge, inp, dt);
-    if (eng_ui_is_help_open(app->eui)) eng_ui_draw_help(app->eui, app->rt);
-    eng_ui_render(app->eui);
-
-    app->frame++;
-    if (app->screenshot_path && (app->max_frames <= 0 || app->frame == app->max_frames)) {
-        eng_capture_screenshot(rend, app->screenshot_path);
-    }
-    eng_platform_swap(plat);
     return !eng_platform_should_quit(plat);
 }
 
@@ -99,7 +102,7 @@ static void band_em_loop(void) {
     if (!band_step_frame(&g_app)) emscripten_cancel_main_loop();
 }
 EMSCRIPTEN_KEEPALIVE void band_web_resize(int w, int h) {
-    if (g_app.rt) eng_platform_set_size(eng_runtime_platform(g_app.rt), w, h);
+    if (g_app.rt && w > 0 && h > 0) eng_platform_set_size(eng_runtime_platform(g_app.rt), w, h);
 }
 EMSCRIPTEN_KEEPALIVE void band_web_inject_action(const char *act, int down) {
     if (g_app.rt && act) eng_input_inject_action(eng_runtime_input(g_app.rt), act, down != 0);
@@ -114,20 +117,36 @@ EMSCRIPTEN_KEEPALIVE void band_web_open_modal(int m) {
 EMSCRIPTEN_KEEPALIVE int band_web_drop_file(const char *path) {
     return (g_app.bui && g_app.bridge && path) ? (band_ui_handle_drop_file(g_app.bui, g_app.bridge, path) ? 1 : 0) : 0;
 }
-EMSCRIPTEN_KEEPALIVE void band_web_submit_xr_frame(const float *head_pq, const float *eyes_flat) {
+EMSCRIPTEN_KEEPALIVE int band_web_export_card(const char *path) {
+    return (g_app.bui && g_app.bridge && path) ? (band_ui_creator_export_card(g_app.bui, g_app.bridge, 0, path) ? 1 : 0) : 0;
+}
+EMSCRIPTEN_KEEPALIVE void band_web_submit_xr_frame(int fbo_id, const float *head7,
+                                                   const float *eyes64, const int *vp8,
+                                                   const float *hands24) {
     eng_xr_t *xr = g_app.rt ? eng_runtime_xr(g_app.rt) : NULL;
-    if (!xr || !head_pq || !eyes_flat) return;
-    eng_xr_pose_t hp = { { head_pq[0], head_pq[1], head_pq[2] }, { head_pq[3], head_pq[4], head_pq[5], head_pq[6] }, true };
+    if (!xr || !head7 || !eyes64 || !vp8) return;
+    eng_xr_pose_t hp = { { head7[0], head7[1], head7[2] }, { head7[3], head7[4], head7[5], head7[6] }, true };
     eng_xr_eye_t eyes[2];
     memset(eyes, 0, sizeof(eyes));
     for (int e = 0; e < 2; e++) {
-        memcpy(eyes[e].view.m, eyes_flat + e * 36, sizeof(float) * 16);
-        memcpy(eyes[e].proj.m, eyes_flat + e * 36 + 16, sizeof(float) * 16);
-        for (int k = 0; k < 4; k++) eyes[e].viewport[k] = (int)eyes_flat[e * 36 + 32 + k];
+        memcpy(eyes[e].view.m, eyes64 + e * 32, sizeof(float) * 16);
+        memcpy(eyes[e].proj.m, eyes64 + e * 32 + 16, sizeof(float) * 16);
+        memcpy(eyes[e].viewport, vp8 + e * 4, sizeof(int) * 4);
     }
     eng_xr_hand_t hands[2];
     memset(hands, 0, sizeof(hands));
-    eng_xr_submit_frame_state(xr, 0u, &hp, eyes, hands);
+    if (hands24) {
+        for (int h = 0; h < 2; h++) {
+            const float *f = hands24 + h * 12;
+            hands[h].pose = (eng_xr_pose_t){ { f[0], f[1], f[2] }, { f[3], f[4], f[5], f[6] }, f[11] > 0.5f };
+            hands[h].trigger = f[7];
+            hands[h].grip = f[8];
+            hands[h].thumbstick = (eng_vec2_t){ f[9], f[10] };
+        }
+    }
+    eng_xr_submit_frame_state(xr, (uint32_t)fbo_id, &hp, eyes, hands);
+    char err[256] = {0};
+    eng_runtime_render(g_app.rt, err, sizeof(err));
 }
 EMSCRIPTEN_KEEPALIVE void band_web_end_xr(void) {
     eng_xr_t *xr = g_app.rt ? eng_runtime_xr(g_app.rt) : NULL;

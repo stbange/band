@@ -2,16 +2,18 @@
 #include "band_ai.h"
 #include "stb_image_write.h"
 
+#ifndef _WIN32
 #include <arpa/inet.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#include <unistd.h>
+#endif
 #undef NDEBUG
 #include <assert.h>
-#include <netinet/in.h>
 #include <SDL3/SDL_timer.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/socket.h>
-#include <unistd.h>
 
 typedef struct {
     int calls;
@@ -82,6 +84,7 @@ static bool mock_http_handler(const band_http_req_t *req, band_http_resp_t *out,
     return true;
 }
 
+#ifndef _WIN32
 static void test_local_curl_loopback(band_http_client_t *cli) {
     int srv = socket(AF_INET, SOCK_STREAM, 0);
     assert(srv >= 0);
@@ -151,6 +154,7 @@ static void test_local_curl_loopback(band_http_client_t *cli) {
 
     close(srv);
 }
+#endif
 
 int main(void) {
     char err[128] = {0};
@@ -204,7 +208,9 @@ int main(void) {
     /* Test real libcurl + SDL_Thread loopback */
     band_http_client_t *cli = band_http_create();
     assert(cli != NULL);
+#ifndef _WIN32
     test_local_curl_loopback(cli);
+#endif
 
     /* Prepare tiny 6x6 PNG base64 for image tests */
     uint8_t px[6 * 6 * 4];

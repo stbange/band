@@ -166,9 +166,9 @@ int main(void) {
     assert(pbytes && fread(pbytes, 1, psz, pfp) == psz);
     fclose(pfp);
 
-    const char *card_png = "/tmp/band_ui_test.band.png";
-    const char *card_emb = "/tmp/band_ui_emb.band.png";
-    const char *card_json = "/tmp/band_ui_test.bandchar.json";
+    const char *card_png = BAND_BINARY_DIR "/band_ui_test.band.png";
+    const char *card_emb = BAND_BINARY_DIR "/band_ui_emb.band.png";
+    const char *card_json = BAND_BINARY_DIR "/band_ui_test.bandchar.json";
     assert(band_char_save_card_file(card_emb, &b->roster.members[0], pbytes, psz, pbytes, psz, NULL, 0u, NULL, 0));
     free(pbytes);
     assert(band_ui_creator_export_card(ui, b, 0, card_png));

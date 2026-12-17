@@ -170,15 +170,17 @@ static bool transport_exec(band_http_client_t *cli, uint32_t req_id,
     WinHttpSetTimeouts(ses, tout, tout, tout, tout);
     HINTERNET con = WinHttpConnect(ses, host, uc.nPort, 0);
     DWORD flags = (uc.nScheme == INTERNET_SCHEME_HTTPS) ? WINHTTP_FLAG_SECURE : 0;
-    const wchar_t *wmeth = (strcmp(req->method, "GET") == 0) ? L"GET" : L"POST";
+    const char *meth = req->method[0] ? req->method : (req->body ? "POST" : "GET");
+    const wchar_t *wmeth = (strcmp(meth, "GET") == 0) ? L"GET" : L"POST";
     HINTERNET hreq = con ? WinHttpOpenRequest(con, wmeth, path, NULL, NULL, NULL, flags) : NULL;
     for (int i = 0; hreq && i < req->header_count; i++) {
         wchar_t wh[256];
         MultiByteToWideChar(CP_UTF8, 0, req->headers[i], -1, wh, 256);
         WinHttpAddRequestHeaders(hreq, wh, (DWORD)-1, WINHTTP_ADDREQ_FLAG_ADD);
     }
+    LPVOID wbody = (req->body && req->body_len > 0u) ? (LPVOID)req->body : WINHTTP_NO_REQUEST_DATA;
     BOOL sent = hreq && WinHttpSendRequest(hreq, WINHTTP_NO_ADDITIONAL_HEADERS, 0,
-                                           (LPVOID)req->body, (DWORD)req->body_len,
+                                           wbody, (DWORD)req->body_len,
                                            (DWORD)req->body_len, 0) &&
                 WinHttpReceiveResponse(hreq, NULL);
     if (sent) {
@@ -212,27 +214,27 @@ static bool transport_exec(band_http_client_t *cli, uint32_t req_id,
 EM_JS(void, band_em_fetch_async, (uintptr_t cli_ptr, uint32_t req_id, const char *url_s,
                                     const char *meth_s, const char *hdrs_json, const char *body_s,
                                     int timeout_ms), {
-    const url = UTF8ToString(url_s);
-    const method = UTF8ToString(meth_s);
-    const headers = JSON.parse(UTF8ToString(hdrs_json) || '{}');
-    const body = body_s ? UTF8ToString(body_s) : undefined;
+    const url = Module.UTF8ToString(url_s);
+    const method = Module.UTF8ToString(meth_s);
+    const headers = JSON.parse(Module.UTF8ToString(hdrs_json) || '{}');
+    const body = body_s ? Module.UTF8ToString(body_s) : undefined;
     const ctrl = new AbortController();
     const tid = setTimeout(() => ctrl.abort(), timeout_ms > 0 ? timeout_ms : 30000);
     fetch(url, { method, headers, body: method === 'GET' ? undefined : body, signal: ctrl.signal })
       .then(async (r) => {
           clearTimeout(tid);
           const txt = await r.text();
-          const len = lengthBytesUTF8(txt) + 1;
-          const ptr = _malloc(len);
-          stringToUTF8(txt, ptr, len);
+          const len = Module.lengthBytesUTF8(txt) + 1;
+          const ptr = Module._malloc(len);
+          Module.stringToUTF8(txt, ptr, len);
           Module._band_http_em_done(cli_ptr, req_id, r.status, ptr, 0);
       })
       .catch((e) => {
           clearTimeout(tid);
           const msg = String(e && e.message ? e.message : e);
-          const len = lengthBytesUTF8(msg) + 1;
-          const ptr = _malloc(len);
-          stringToUTF8(msg, ptr, len);
+          const len = Module.lengthBytesUTF8(msg) + 1;
+          const ptr = Module._malloc(len);
+          Module.stringToUTF8(msg, ptr, len);
           Module._band_http_em_done(cli_ptr, req_id, 0, ptr, 1);
       });
 });
@@ -266,6 +268,7 @@ EMSCRIPTEN_KEEPALIVE void band_http_em_done(uintptr_t cli_ptr, uint32_t req_id, 
 }
 #endif
 
+#if !defined(__EMSCRIPTEN__)
 static int SDLCALL http_worker_main(void *arg) {
     band_http_client_t *cli = (band_http_client_t *)arg;
     for (;;) {
@@ -304,9 +307,7 @@ static int SDLCALL http_worker_main(void *arg) {
         } else if (mock) {
             mock(&req, &resp, mock_ud);
         } else {
-#if !defined(__EMSCRIPTEN__)
             transport_exec(cli, rid, &req, &resp);
-#endif
         }
 
         SDL_LockMutex(cli->mutex);
@@ -324,6 +325,7 @@ static int SDLCALL http_worker_main(void *arg) {
     }
     return 0;
 }
+#endif
 
 band_http_client_t *band_http_create(void) {
     band_http_client_t *cli = (band_http_client_t *)calloc(1, sizeof(band_http_client_t));

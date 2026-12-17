@@ -1,0 +1,135 @@
+name: CI & GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "band-ci-pages-${{ github.ref }}"
+  cancel-in-progress: true
+
+jobs:
+  specs-and-coverage:
+    name: OpenSpec, Conformity, Coverage (>=95%) & Playtest
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install Linux Dependencies & OpenSpec
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          sudo apt-get update -o Acquire::Retries=3 -o Acquire::http::Timeout=20
+          sudo apt-get install -y --no-install-recommends ninja-build lcov xvfb mesa-utils \
+            libgl-dev libegl-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev \
+            libxfixes-dev libxi-dev libxss-dev libwayland-dev libxkbcommon-dev \
+            libasound2-dev libpulse-dev libluajit-5.1-dev libcurl4-openssl-dev
+          npm install -g @fission-ai/openspec@latest --no-fund --no-audit
+
+      - name: Validate OpenSpec Living Specifications
+        env:
+          OPENSPEC_TELEMETRY: "0"
+        run: openspec validate --specs --strict
+
+      - name: Run Engine Conformity Check (strict)
+        run: python3 engine/.agents/skills/engine-conformity-check/scripts/check_conformity.py --strict game
+
+      - name: Build Coverage Suite & Enforce >=95% C + Lua Coverage
+        run: |
+          cmake -S . -B build-cov -GNinja -DBAND_ENABLE_COVERAGE=ON
+          cmake --build build-cov -j
+          find build-cov -name "*.gcda" -delete
+          xvfb-run -a ctest --test-dir build-cov --output-on-failure
+          python3 tests/check_coverage.py build-cov
+
+      - name: Build Release & Run Doctor + Headless Playtest
+        run: |
+          cmake -S . -B build-rel -GNinja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-rel -j
+          xvfb-run -a ctest --test-dir build-rel --output-on-failure
+          ./build-rel/band --repo-root engine --headless --doctor --fuzz-seeds 3 --game game
+          ./build-rel/band --repo-root engine --headless --game game --test tests/playtest.lua --seed 42 --max-frames 300
+
+  cross-platform-build:
+    name: Build & Test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install Linux Dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libx11-dev libxext-dev libxrandr-dev libxcursor-dev \
+            libxfixes-dev libxi-dev libxss-dev libwayland-dev libxkbcommon-dev \
+            libgl-dev libegl-dev libasound2-dev libpulse-dev libluajit-5.1-dev libcurl4-openssl-dev
+
+      - name: Configure & Build
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --config Release -j
+
+      - name: Run Unit & Smoke Tests
+        env:
+          SDL_VIDEODRIVER: dummy
+          SDL_AUDIODRIVER: dummy
+        run: ctest --test-dir build -C Release --output-on-failure
+
+  web-build:
+    name: Build Emscripten Web/WebXR Bundle & Smoke-Test in Chrome
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install Build Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ninja-build
+
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: latest
+
+      - name: Compile Emscripten WASM & Verify Pages Bundle in Headless Chrome
+        run: |
+          emcmake cmake -B build-web -GNinja -DCMAKE_BUILD_TYPE=Release -DBAND_BUILD_TESTS=OFF
+          cmake --build build-web -j
+          python3 web/build_pages.py --wasm-dir build-web --out-dir dist
+          python3 tests/check_web_bundle.py dist
+
+      - name: Upload Pages Artifact
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy-pages:
+    name: Deploy Band to GitHub Pages (main)
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [specs-and-coverage, cross-platform-build, web-build]
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

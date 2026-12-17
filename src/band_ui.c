@@ -118,7 +118,11 @@ static void reset_creator_defaults(band_ui_t *ui) {
     memcpy(ui->cr_stats, DEF, sizeof(DEF));
     ui->cr_tier = BAND_PTIER_STATIC;
     ui->cr_upload_path[0] = '\0';
-    snprintf(ui->cr_card_path, sizeof(ui->cr_card_path), "/tmp/band_card.band.png");
+#ifdef __EMSCRIPTEN__
+    snprintf(ui->cr_card_path, sizeof(ui->cr_card_path), "/saves/band_card.band.png");
+#else
+    snprintf(ui->cr_card_path, sizeof(ui->cr_card_path), "band_card.band.png");
+#endif
     free_pending_upload(ui);
 }
 

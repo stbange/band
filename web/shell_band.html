@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0a0e16" />
+  <title>Band — Retro-3D Autonomous Party RPG (Web &amp; WebXR)</title>
+  <style>
+    :root {
+      --bg:#0a0e16; --panel:#121824; --border:#27344b;
+      --accent:#4be3b0; --gold:#f2cc60; --text:#e6edf3; --muted:#8b949e;
+    }
+    * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+    html, body {
+      margin:0; width:100%; height:100%; overflow:hidden;
+      background:var(--bg); color:var(--text);
+      font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+    }
+    #app { display:flex; flex-direction:column; width:100%; height:100dvh; }
+    header {
+      height:38px; flex:0 0 auto; display:flex; align-items:center; gap:6px;
+      padding:0 10px; background:var(--panel); border-bottom:1px solid var(--border);
+      overflow-x:auto; scrollbar-width:none;
+    }
+    header::-webkit-scrollbar { display:none; }
+    .brand { font-weight:800; color:var(--gold); letter-spacing:0.03em; margin-right:6px; white-space:nowrap; }
+    .btn {
+      background:#1a2233; color:var(--text); border:1px solid var(--border);
+      border-radius:6px; padding:4px 9px; font-size:12px; font-weight:600;
+      cursor:pointer; white-space:nowrap; flex-shrink:0; text-decoration:none;
+    }
+    .btn:hover { border-color:var(--accent); color:var(--accent); }
+    .btn.xr-ready { border-color:var(--accent); background:#13332b; color:var(--accent); }
+    .btn.active { border-color:var(--gold); color:var(--gold); }
+    .spacer { flex:1; }
+    #stage { position:relative; flex:1 1 auto; min-height:0; background:#000; }
+    #canvas { display:block; width:100%; height:100%; outline:none; touch-action:none; }
+    #loader {
+      position:absolute; inset:0; display:flex; flex-direction:column;
+      align-items:center; justify-content:center; gap:10px;
+      background:rgba(10,14,22,0.94); z-index:20; padding:20px; text-align:center;
+    }
+    .bar-bg { width:min(360px,84vw); height:8px; background:#1c2536; border-radius:999px; overflow:hidden; border:1px solid var(--border); }
+    #prog-fill { width:8%; height:100%; background:linear-gradient(90deg,var(--accent),var(--gold)); transition:width 0.15s; }
+    #status-txt { color:var(--muted); font-size:13px; max-width:460px; }
+    #touch-hud {
+      position:absolute; left:0; right:0; bottom:168px; padding:0 12px;
+      display:none; justify-content:space-between; align-items:flex-end;
+      pointer-events:none; z-index:10;
+    }
+    body.touch-on #touch-hud { display:flex; }
+    .touch-pad, .touch-acts {
+      display:grid; gap:6px; pointer-events:auto;
+      background:rgba(12,18,28,0.58); padding:8px; border-radius:12px; border:1px solid rgba(75,227,176,0.28);
+    }
+    .touch-pad { grid-template-columns:repeat(3,44px); }
+    .touch-acts { grid-template-columns:repeat(2,58px); }
+    .tbtn {
+      height:40px; border-radius:8px; border:1px solid rgba(255,255,255,0.2);
+      background:rgba(28,38,56,0.85); color:var(--text); font-weight:700; font-size:13px;
+      user-select:none; touch-action:none; cursor:pointer;
+    }
+    .tbtn:active, .tbtn.down { background:var(--accent); color:#06120e; }
+    .tblank { visibility:hidden; }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <header>
+      <span class="brand">BAND</span>
+      <button class="btn" id="btn-camp">Camp</button>
+      <button class="btn" id="btn-creator">Creator</button>
+      <button class="btn" id="btn-ai">AI Setup</button>
+      <button class="btn" id="btn-upload">Upload Portrait / Card</button>
+      <button class="btn" id="btn-export">Save Card</button>
+      <button class="btn" id="btn-touch">Touch</button>
+      <button class="btn" id="btn-xr" disabled>VR...</button>
+      <span class="spacer"></span>
+      <a class="btn" href="https://github.com/stbange/band" target="_blank" rel="noopener">GitHub</a>
+    </header>
+    <div id="stage">
+      <canvas id="canvas" tabindex="0"></canvas>
+      <div id="loader">
+        <div style="font-size:20px;font-weight:800;color:var(--gold)">Band</div>
+        <div class="bar-bg"><div id="prog-fill"></div></div>
+        <div id="status-txt">Initializing WebAssembly &amp; WebGL2 runtime...</div>
+      </div>
+      <div id="touch-hud">
+        <div class="touch-pad">
+          <span class="tblank"></span>
+          <button class="tbtn" data-act="up">&#9650;</button>
+          <span class="tblank"></span>
+          <button class="tbtn" data-act="left">&#9664;</button>
+          <button class="tbtn" data-act="down">&#9660;</button>
+          <button class="tbtn" data-act="right">&#9654;</button>
+        </div>
+        <div class="touch-acts">
+          <button class="tbtn" data-act="fire">ATK</button>
+          <button class="tbtn" data-act="interact">ACT</button>
+          <button class="tbtn" data-act="jump">REST</button>
+          <button class="tbtn" data-act="switch_crew">TACTIC</button>
+        </div>
+      </div>
+    </div>
+    <input type="file" id="file-picker" accept=".png,.jpg,.jpeg,.webp,.json,.bandchar.json" hidden />
+  </div>
+
+  <script>
+    const params = new URLSearchParams(location.search);
+    const canvas = document.getElementById('canvas');
+    const stage = document.getElementById('stage');
+    const loader = document.getElementById('loader');
+    const progFill = document.getElementById('prog-fill');
+    const statusTxt = document.getElementById('status-txt');
+    const btnTouch = document.getElementById('btn-touch');
+    const filePicker = document.getElementById('file-picker');
+
+    let wasmReady = false;
+    let touchOn = params.get('touch') === '1' ||
+                  window.matchMedia('(pointer: coarse)').matches ||
+                  navigator.maxTouchPoints > 0 ||
+                  window.innerWidth < 820;
+
+    function syncTouchState() {
+      document.body.classList.toggle('touch-on', touchOn);
+      btnTouch.classList.toggle('active', touchOn);
+      if (wasmReady && Module._band_web_set_touch) {
+        Module._band_web_set_touch(touchOn ? 1 : 0);
+      }
+    }
+    syncTouchState();
+
+    btnTouch.onclick = () => { touchOn = !touchOn; syncTouchState(); };
+    document.getElementById('btn-camp').onclick = () => wasmReady && Module._band_web_open_modal?.(1);
+    document.getElementById('btn-creator').onclick = () => wasmReady && Module._band_web_open_modal?.(2);
+    document.getElementById('btn-ai').onclick = () => wasmReady && Module._band_web_open_modal?.(3);
+    document.getElementById('btn-upload').onclick = () => filePicker.click();
+
+    document.getElementById('btn-export').onclick = () => {
+      if (!wasmReady || !Module.ccall) return;
+      const outPath = '/saves/band_card.band.png';
+      try { Module.FS.mkdir('/saves'); } catch (_) {}
+      const ok = Module.ccall('band_web_export_card', 'number', ['string'], [outPath]);
+      if (!ok) { alert('Could not export hero card yet.'); return; }
+      const bytes = Module.FS.readFile(outPath);
+      const blob = new Blob([bytes], { type: 'image/png' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'band_hero.band.png';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    };
+
+    async function handleUploadFile(file) {
+      if (!file || !wasmReady) return;
+      const safe = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+      const vpath = '/uploads/' + safe;
+      try { Module.FS.mkdir('/uploads'); } catch (_) {}
+      const buf = new Uint8Array(await file.arrayBuffer());
+      Module.FS.writeFile(vpath, buf);
+      Module.ccall('band_web_drop_file', 'number', ['string'], [vpath]);
+    }
+    filePicker.onchange = (e) => { if (e.target.files?.[0]) handleUploadFile(e.target.files[0]); filePicker.value = ''; };
+    window.addEventListener('dragover', (e) => e.preventDefault());
+    window.addEventListener('drop', (e) => {
+      e.preventDefault();
+      if (e.dataTransfer?.files?.[0]) handleUploadFile(e.dataTransfer.files[0]);
+    });
+
+    document.querySelectorAll('.tbtn[data-act]').forEach((b) => {
+      const act = b.getAttribute('data-act');
+      const send = (down) => {
+        b.classList.toggle('down', down);
+        if (wasmReady && Module.ccall) {
+          Module.ccall('band_web_inject_action', null, ['string', 'number'], [act, down ? 1 : 0]);
+        }
+      };
+      b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); send(true); });
+      b.addEventListener('pointerup', () => send(false));
+      b.addEventListener('pointercancel', () => send(false));
+    });
+
+    function syncSize() {
+      const r = stage.getBoundingClientRect();
+      const w = Math.max(240, Math.round(r.width || window.innerWidth || 1280));
+      const h = Math.max(180, Math.round(r.height || (window.innerHeight - 38) || 720));
+      if (wasmReady && Module._band_web_resize) Module._band_web_resize(w, h);
+      return [w, h];
+    }
+    window.addEventListener('resize', () => {
+      if (params.get('touch') !== '1' && window.innerWidth < 820 && !touchOn) {
+        touchOn = true; syncTouchState();
+      }
+      syncSize();
+    });
+    if (window.ResizeObserver) new ResizeObserver(() => syncSize()).observe(stage);
+
+    function ensureDir(FS, filePath) {
+      let cur = '';
+      for (const p of filePath.split('/').slice(0, -1)) {
+        if (!p) continue;
+        cur += '/' + p;
+        try { FS.mkdir(cur); } catch (_) {}
+      }
+    }
+
+    async function preloadList(FS, files) {
+      let done = 0;
+      const total = Math.max(1, files.length);
+      await Promise.all(files.map(async (rel) => {
+        const res = await fetch(rel);
+        if (!res.ok) throw new Error('HTTP ' + res.status + ' loading ' + rel);
+        const buf = new Uint8Array(await res.arrayBuffer());
+        const dst = '/' + rel;
+        ensureDir(FS, dst);
+        FS.writeFile(dst, buf);
+        done++;
+        const pct = Math.round((done / total) * 100);
+        progFill.style.width = Math.max(8, pct) + '%';
+        statusTxt.textContent = 'Streaming ' + done + ' / ' + total + ' unbaked files (' + pct + '%)';
+      }));
+    }
+
+    async function initWebXR() {
+      const btn = document.getElementById('btn-xr');
+      if (!navigator.xr) { btn.textContent = 'No WebXR'; btn.disabled = true; return; }
+      const ok = await navigator.xr.isSessionSupported('immersive-vr').catch(() => false);
+      if (!ok) { btn.textContent = 'No VR'; btn.disabled = true; return; }
+      btn.textContent = 'Enter VR'; btn.disabled = false; btn.classList.add('xr-ready');
+
+      let xrSession = null;
+      const headPtr  = Module._malloc(7 * 4);
+      const eyesPtr  = Module._malloc(64 * 4);
+      const vpPtr    = Module._malloc(8 * 4);
+      const handsPtr = Module._malloc(24 * 4);
+
+      btn.onclick = async () => {
+        if (xrSession) { await xrSession.end(); return; }
+        const gl = Module.ctx || canvas.getContext('webgl2');
+        await gl.makeXRCompatible();
+        xrSession = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor'] });
+        btn.textContent = 'Exit VR';
+        const layer = new XRWebGLLayer(xrSession, gl);
+        xrSession.updateRenderState({ baseLayer: layer });
+        const refSpace = await xrSession.requestReferenceSpace('local-floor').catch(() => xrSession.requestReferenceSpace('local'));
+        let fboId = 0;
+        if (layer.framebuffer && Module.GL) {
+          fboId = Module.GL.getNewId(Module.GL.framebuffers);
+          Module.GL.framebuffers[fboId] = layer.framebuffer;
+        }
+        xrSession.addEventListener('end', () => {
+          Module._band_web_end_xr();
+          xrSession = null;
+          btn.textContent = 'Enter VR';
+        });
+        const onXRFrame = (_t, frame) => {
+          if (!xrSession) return;
+          xrSession.requestAnimationFrame(onXRFrame);
+          const pose = frame.getViewerPose(refSpace);
+          if (!pose) return;
+          const p = pose.transform.position, o = pose.transform.orientation;
+          Module.HEAPF32.set([p.x, p.y, p.z, o.x, o.y, o.z, o.w], headPtr >> 2);
+          for (let e = 0; e < Math.min(2, pose.views.length); e++) {
+            const v = pose.views[e];
+            const vp = layer.getViewport(v);
+            Module.HEAPF32.set(v.transform.inverse.matrix, (eyesPtr >> 2) + e * 32);
+            Module.HEAPF32.set(v.projectionMatrix, (eyesPtr >> 2) + e * 32 + 16);
+            Module.HEAP32.set([vp.x, vp.y, vp.width, vp.height], (vpPtr >> 2) + e * 4);
+          }
+          const hArr = new Float32Array(24);
+          let hIdx = 0;
+          for (const src of xrSession.inputSources) {
+            if (hIdx >= 2) break;
+            const sp = (src.gripSpace || src.targetRaySpace) ? frame.getPose(src.gripSpace || src.targetRaySpace, refSpace) : null;
+            if (sp) {
+              const hp = sp.transform.position, ho = sp.transform.orientation, gp = src.gamepad;
+              hArr.set([
+                hp.x, hp.y, hp.z, ho.x, ho.y, ho.z, ho.w,
+                gp?.buttons[0]?.value || 0, gp?.buttons[1]?.value || 0,
+                gp?.axes?.[2] || 0, gp?.axes?.[3] || 0, 1.0
+              ], hIdx * 12);
+            }
+            hIdx++;
+          }
+          Module.HEAPF32.set(hArr, handsPtr >> 2);
+          Module._band_web_submit_xr_frame(fboId, headPtr, eyesPtr, vpPtr, handsPtr);
+        };
+        xrSession.requestAnimationFrame(onXRFrame);
+      };
+    }
+
+    var Module = {
+      preRun: [],
+      noInitialRun: true,
+      canvas,
+      print: (t) => console.log('[Band]', t),
+      printErr: (t) => console.warn('[Band]', t),
+      onRuntimeInitialized: async function() {
+        try {
+          try { Module.FS.mkdir('/saves'); Module.FS.mount(Module.IDBFS, {}, '/saves'); } catch (_) {}
+          const mfRes = await fetch('manifest.json');
+          if (!mfRes.ok) throw new Error('HTTP ' + mfRes.status + ' loading manifest.json');
+          const mf = await mfRes.json();
+          await preloadList(Module.FS, mf.files || []);
+          const [w, h] = syncSize();
+          loader.style.display = 'none';
+          Module.callMain(['--repo-root', mf.repo_root || '/engine', '--game', mf.game_dir || '/game', '--width', String(w), '--height', String(h)]);
+          wasmReady = true;
+          syncTouchState();
+          syncSize();
+          canvas.focus();
+          initWebXR();
+        } catch (err) {
+          loader.style.display = 'flex';
+          statusTxt.textContent = 'Load Error: ' + err.message;
+          progFill.style.width = '100%';
+          progFill.style.background = '#ff6b7a';
+          console.error(err);
+        }
+      }
+    };
+  </script>
+  <script src="band.js"></script>
+</body>
+</html>

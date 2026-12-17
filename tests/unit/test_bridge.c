@@ -104,7 +104,7 @@ int main(void) {
     b->roster.gold = 120;
 
     /* Card save/load through JSON command */
-    const char *card_tmp = "/tmp/band_bridge_test.band.png";
+    const char *card_tmp = BAND_BINARY_DIR "/band_bridge_test.band.png";
     char exp_cmd[256];
     snprintf(exp_cmd, sizeof(exp_cmd), "{\"cmd\":\"export_card\",\"member_idx\":1,\"path\":\"%s\"}", card_tmp);
     assert(band_bridge_process_cmd_json(b, exp_cmd, reply, sizeof(reply)));
