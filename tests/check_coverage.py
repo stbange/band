@@ -99,8 +99,9 @@ def main() -> int:
     c_files = {k: v for k, v in merged.items() if k.startswith("src/") and k.endswith(".c")}
     lua_files = {k: v for k, v in merged.items() if k.startswith("game/scripts/") and k.endswith(".lua")}
 
+    has_lua_scripts = bool(list((repo_root / "game" / "scripts").glob("*.lua")))
     ok_c = summarize_group("First-Party C (src/*.c)", c_files, required=True)
-    ok_lua = summarize_group("First-Party Lua (game/scripts/*.lua)", lua_files, required=lua_info.exists())
+    ok_lua = summarize_group("First-Party Lua (game/scripts/*.lua)", lua_files, required=has_lua_scripts)
     return 0 if (ok_c and ok_lua) else 1
 
 

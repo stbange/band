@@ -1,4 +1,10 @@
 {
-  "title": "Band — Retro 3D AI Party RPG",
-  "subtitle": "Bootstrap Courtyard (Milestone 1)"
+  "title": "Band",
+  "zone_overworld": "Overworld",
+  "zone_town": "Sanctum Town",
+  "zone_dungeon": "Deep Vault",
+  "hint_controls": "[W/S] Step  [A/D] Turn  [E] Interact  [F] Camp  [C] Creator  [P] AI Setup  [R] Rest",
+  "combat_start": "Ambush! Band forms battle line.",
+  "camp_rest": "The Band sets camp and shares rations.",
+  "rift_entered": "The Band steps through the dimensional rift into a fresh realm."
 }

@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "point_buy_budget": 80,
+  "archetypes": [
+    {
+      "id": "knight",
+      "name": "Knight",
+      "preset_id": "knight",
+      "stats": [15, 8, 10, 14, 12, 11, 10],
+      "personality": "Steadfast and blunt",
+      "voice_style": "Short martial sentences",
+      "bio": "Armored vanguard sworn to hold the front line."
+    },
+    {
+      "id": "paladin",
+      "name": "Paladin",
+      "preset_id": "brawler",
+      "stats": [13, 10, 13, 13, 11, 10, 10],
+      "personality": "Honorable and protective",
+      "voice_style": "Resolute oath-keeper",
+      "bio": "Sworn shield-bearer blending steel with minor healing vows."
+    },
+    {
+      "id": "archer",
+      "name": "Archer",
+      "preset_id": "ranger",
+      "stats": [10, 10, 10, 11, 15, 14, 10],
+      "personality": "Observant and dry-humored",
+      "voice_style": "Practical scout chatter",
+      "bio": "Frontier tracker who prefers clear lanes and keen bowstrings."
+    },
+    {
+      "id": "cleric",
+      "name": "Cleric",
+      "preset_id": "cleric",
+      "stats": [10, 11, 15, 12, 10, 10, 12],
+      "personality": "Compassionate yet firm",
+      "voice_style": "Measured and calm",
+      "bio": "Field medic tending wounds, antidotes, and weary morale."
+    },
+    {
+      "id": "sorcerer",
+      "name": "Sorcerer",
+      "preset_id": "sorceress",
+      "stats": [7, 16, 11, 9, 12, 13, 12],
+      "personality": "Curious and sharp-tongued",
+      "voice_style": "Clever and arcane",
+      "bio": "Elementalist wielding flame, frost, lightning, and acid."
+    },
+    {
+      "id": "rogue",
+      "name": "Rogue",
+      "preset_id": "rogue",
+      "stats": [11, 11, 9, 10, 13, 14, 12],
+      "personality": "Opportunistic and pragmatic",
+      "voice_style": "Sly streetwise banter",
+      "bio": "Lock-picker and flanker counting coin before glory."
+    }
+  ]
+}

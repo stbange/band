@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "ration_pack_price": 15,
+  "ration_pack_qty": 10,
+  "prefixes": ["Worn", "Tempered", "Rune-Etched", "Veteran", "Mythic"],
+  "suffixes": ["of Ember", "of Frost", "of Ironwall", "of Keen Aim", "of Dawn"],
+  "consumables": [
+    { "id": 303, "name": "Healing Vial", "kind": "potion_hp", "power": 20, "value": 25 },
+    { "id": 304, "name": "Mana Vial", "kind": "potion_sp", "power": 15, "value": 30 },
+    { "id": 305, "name": "Antidote Vial", "kind": "potion_cure", "power": 1, "value": 20 }
+  ]
+}
